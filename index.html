@@ -2,30 +2,70 @@
 <html lang="de">
 <head>
     <meta charset="UTF-8">
-    <title>Mein Nix Webserver</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mohammads Server - Interaktiv</title>
     <style>
-        body {
-            font-family: sans-serif;
-            background: linear-gradient(135deg, #74ebd5 0%, #9ecefa 100%);
-            min-height: 100vh;
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            margin: 0;
-        }
-        .card {
-            background: white;
-            padding: 40px;
-            border-radius: 20px;
-            box-shadow: 0 10px 30px rgba(0,0,0,0.1);
-            text-align: center;
-        }
+        body { font-family: Arial, sans-serif; max-width: 600px; margin: 40px auto; padding: 20px; background: #f4f4f9; }
+        .card { background: white; padding: 20px; border-radius: 8px; box-shadow: 0 2px 5px rgba(0,0,0,0.1); margin-bottom: 20px; }
+        input, textarea, button { width: 100%; padding: 10px; margin-top: 10px; box-sizing: border-box; border-radius: 4px; border: 1px solid #ccc; }
+        button { background: #28a745; color: white; border: none; font-weight: bold; cursor: pointer; }
+        button:hover { background: #218838; }
+        ul { list-style-type: none; padding: 0; }
+        li { background: #e9ecef; margin-bottom: 8px; padding: 10px; border-radius: 4px; }
     </style>
 </head>
 <body>
+
     <div class="card">
-        <h1>Es funktioniert wieder! 🎉</h1>
-        <p>Hallo Mohammad! Dein Server läuft nun stabil auf Ubuntu 24.04.</p>
+        <h2>Nachricht an den Server senden 🚀</h2>
+        <form id="nachrichtenForm">
+            <input type="text" id="nameInput" placeholder="Dein Name" required>
+            <textarea id="textInput" placeholder="Deine Nachricht..." required></textarea>
+            <button type="submit">Senden</button>
+        </form>
     </div>
+
+    <div class="card">
+        <h3>Gespeicherte Nachrichten (vom Server)</h3>
+        <ul id="nachrichtenListe"></ul>
+    </div>
+
+    <script>
+        const form = document.getElementById('nachrichtenForm');
+        const liste = document.getElementById('nachrichtenListe');
+
+        // Funktion: Nachrichten von der API laden
+        async function ladeNachrichten() {
+            const res = await fetch('/api/nachrichten');
+            const daten = await res.json();
+            
+            liste.innerHTML = '';
+            daten.forEach(msg => {
+                const li = document.createElement('li');
+                li.innerHTML = `<strong>${msg.name}</strong> (${msg.zeit}): ${msg.text}`;
+                liste.appendChild(li);
+            });
+        }
+
+        // Formular Absenden abfangen
+        form.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const name = document.getElementById('nameInput').value;
+            const text = document.getElementById('textInput').value;
+
+            // Daten per POST an die API schicken
+            await fetch('/api/nachrichten', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ name, text })
+            });
+
+            document.getElementById('textInput').value = '';
+            ladeNachrichten(); // Liste neu laden
+        });
+
+        // Beim Start einmal die Nachrichten abrufen
+        ladeNachrichten();
+    </script>
 </body>
 </html>
