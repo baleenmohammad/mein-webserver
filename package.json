@@ -12,6 +12,7 @@
   "license": "ISC",
   "dependencies": {
     "express": "^4.19.2",
+    "mysql2": "^3.23.2",
     "swagger-ui-express": "^5.0.1"
   },
   "devDependencies": {

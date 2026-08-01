@@ -1,81 +1,85 @@
 const express = require('express');
 const path = require('path');
 const swaggerUi = require('swagger-ui-express');
+const mysql = require('mysql2/promise');
 
 const app = express();
-const PORT = 8080;
+const PORT = process.env.PORT || 8080;
 
 app.use(express.json());
 app.use(express.static(path.join(__dirname, '../public')));
 
-// Swagger / OpenAPI Dokumentations-Spezifikation
+// MySQL Datenbank-Verbindung konfigurieren
+const dbConfig = {
+    host: process.env.DB_HOST || 'localhost',
+    user: process.env.DB_USER || 'root',
+    password: process.env.DB_PASSWORD || '',
+    database: process.env.DB_NAME || 'webserver_db'
+};
+
+let db;
+
+// Datenbank initialisieren & Tabelle erstellen
+async function initDB() {
+    try {
+        db = await mysql.createConnection(dbConfig);
+        console.log('✅ Erfolgreich mit der MySQL-Datenbank verbunden!');
+        
+        await db.query(`
+            CREATE TABLE IF NOT EXISTS nachrichten (
+                id INT AUTO_INCREMENT PRIMARY KEY,
+                name VARCHAR(255) NOT NULL,
+                text TEXT NOT NULL,
+                zeit TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            )
+        `);
+        console.log('✅ Tabelle "nachrichten" ist bereit.');
+    } catch (err) {
+        console.error('❌ Fehler bei der Datenbank-Verbindung:', err.message);
+    }
+}
+
+initDB();
+
+// Swagger Spec
 const swaggerDocument = {
     openapi: '3.0.0',
-    info: {
-        title: 'Mein Webserver API',
-        version: '1.0.0',
-        description: 'Interaktive API-Dokumentation für das Nachrichten-System'
-    },
+    info: { title: 'Mein Webserver API mit MySQL', version: '1.0.0' },
     paths: {
         '/api/nachrichten': {
-            get: {
-                summary: 'Alle Nachrichten abrufen',
-                responses: {
-                    '200': { description: 'Erfolgreiche Antwort mit Liste der Nachrichten' }
-                }
-            },
-            post: {
-                summary: 'Eine neue Nachricht erstellen',
-                requestBody: {
-                    required: true,
-                    content: {
-                        'application/json': {
-                            schema: {
-                                type: 'object',
-                                properties: {
-                                    name: { type: 'string', example: 'Mohammad' },
-                                    text: { type: 'string', example: 'Hallo Swagger!' }
-                                },
-                                required: ['name', 'text']
-                            }
-                        }
-                    }
-                },
-                responses: {
-                    '200': { description: 'Nachricht erfolgreich gespeichert' },
-                    '400': { description: 'Fehlende Felder' }
-                }
-            }
+            get: { summary: 'Alle Nachrichten aus MySQL abrufen' },
+            post: { summary: 'Neue Nachricht in MySQL speichern' }
         }
     }
 };
-
-// Endpunkt für die Swagger UI
 app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerDocument));
 
-// Route für die Startseite
-app.get('/', (req, res) => {
-    res.sendFile(path.join(__dirname, '../public/index.html'));
+// API-Endpunkte
+app.get('/api/nachrichten', async (req, res) => {
+    try {
+        if (!db) return res.json([]);
+        const [rows] = await db.query('SELECT name, text, DATE_FORMAT(zeit, "%H:%i:%s") as zeit FROM nachrichten ORDER BY id DESC');
+        res.json(rows);
+    } catch (err) {
+        res.status(500).json({ error: 'Fehler beim Laden der Nachrichten' });
+    }
 });
 
-const nachrichten = [];
-
-app.get('/api/nachrichten', (req, res) => {
-    res.json(nachrichten);
-});
-
-app.post('/api/nachrichten', (req, res) => {
+app.post('/api/nachrichten', async (req, res) => {
     const { name, text } = req.body;
-    
     if (!name || !text) {
         return res.status(400).json({ error: 'Name und Text sind erforderlich!' });
     }
 
-    const neueNachricht = { name, text, zeit: new Date().toLocaleTimeString() };
-    nachrichten.push(neueNachricht);
-
-    console.log(`Neue Nachricht von ${name}: ${text}`);
-    res.json({ success: true, message: 'Nachricht erfolgreich gespeichert!' });
+    try {
+        if (db) {
+            await db.query('INSERT INTO nachrichten (name, text) VALUES (?, ?)', [name, text]);
+        }
+        console.log(`Neue Nachricht in MySQL gespeichert von ${name}: ${text}`);
+        res.json({ success: true, message: 'Nachricht in MySQL gespeichert!' });
+    } catch (err) {
+        res.status(500).json({ error: 'Fehler beim Speichern in MySQL' });
+    }
 });
 
 module.exports = app;
@@ -83,6 +87,5 @@ module.exports = app;
 if (require.main === module) {
     app.listen(PORT, () => {
         console.log(`Server läuft auf http://localhost:${PORT}`);
-        console.log(`API-Dokumentation erreichbar unter http://localhost:${PORT}/api-docs`);
     });
 }

@@ -1,0 +1,32 @@
+version: '3.8'
+
+services:
+  # 1. Datenbank-Service
+  db:
+    image: mysql:8.0
+    restart: always
+    environment:
+      MYSQL_ROOT_PASSWORD: secretrootpassword
+      MYSQL_DATABASE: webserver_db
+      MYSQL_USER: webuser
+      MYSQL_PASSWORD: webpassword
+    ports:
+      - "3306:3306"
+    volumes:
+      - db_data:/var/lib/mysql
+
+  # 2. Dein Node.js Webserver-Service
+  web:
+    build: .
+    ports:
+      - "8080:8080"
+    environment:
+      DB_HOST: db
+      DB_USER: webuser
+      DB_PASSWORD: webpassword
+      DB_NAME: webserver_db
+    depends_on:
+      - db
+
+volumes:
+  db_data:
