@@ -27,3 +27,12 @@ jobs:
 
       - name: Docker Image bauen
         run: docker build -t mein-webserver:latest .
+
+      # NEU: Sicherheitsscan des Docker-Images mit Trivy
+      - name: Docker Image auf Sicherheitslücken scannen (Trivy)
+        uses: aquasecurity/trivy-action@master
+        with:
+          image-ref: 'mein-webserver:latest'
+          format: 'table'
+          exit-code: '0'
+          severity: 'CRITICAL,HIGH'
