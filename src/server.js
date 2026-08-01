@@ -1,11 +1,18 @@
 const express = require('express');
+const path = require('path');
 const app = express();
 const PORT = 8080;
 
 // Erlaubt es Express, JSON-Daten vom Frontend zu lesen
 app.use(express.json());
-// Serviert statische Dateien (wie index.html) aus dem aktuellen Ordner
-app.use(express.static('.'));
+
+// Statische Dateien aus dem "public"-Ordner servieren
+app.use(express.static(path.join(__dirname, '../public')));
+
+// Explizite Route für die Startseite
+app.get('/', (req, res) => {
+    res.sendFile(path.join(__dirname, '../public/index.html'));
+});
 
 // Ein einfacher Speicher im Arbeitsspeicher (Array für Nachrichten)
 const nachrichten = [];
@@ -30,6 +37,12 @@ app.post('/api/nachrichten', (req, res) => {
     res.json({ success: true, message: 'Nachricht erfolgreich gespeichert!' });
 });
 
-app.listen(PORT, () => {
-    console.log(`Server läuft auf http://localhost:${PORT}`);
-});
+// WICHTIG: Das Express-App-Objekt exportieren!
+module.exports = app;
+
+// Server NUR starten, wenn die Datei direkt mit "node src/server.js" ausgeführt wird
+if (require.main === module) {
+    app.listen(PORT, () => {
+        console.log(`Server läuft auf http://localhost:${PORT}`);
+    });
+}
